@@ -3,6 +3,7 @@ from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parent
+LOCAL_MAPPING_FILE = BASE_DIR / "function_mapping.local.json"
 MAPPING_FILE = BASE_DIR / "function_mapping.json"
 
 
@@ -26,10 +27,13 @@ def to_byte(value):
 
 
 def load_mappings():
-    if not MAPPING_FILE.exists():
+    # 실제 매핑은 로컬 파일이 있으면 이를 우선 사용합니다.
+    # 로컬 매핑 파일은 저장소에 올리지 않고, 없으면 공개 예시를 사용합니다.
+    mapping_file = LOCAL_MAPPING_FILE if LOCAL_MAPPING_FILE.exists() else MAPPING_FILE
+    if not mapping_file.exists():
         return {}
 
-    with MAPPING_FILE.open("r", encoding="utf-8") as file:
+    with mapping_file.open("r", encoding="utf-8") as file:
         return json.load(file)
 
 
