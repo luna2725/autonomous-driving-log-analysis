@@ -56,3 +56,15 @@ python camera_voltage_regression.py predict 32 --model voltage_model.local.json
 ```
 
 시간순 앞 75%를 학습하고 뒤 25%를 평가합니다. 정답은 설정한 바이트와 배율로 계산하므로 평가 오차는 해당 계산을 재현하는 정도를 보여줍니다. 독립적인 전압 측정값을 이용한 정확도 검증은 별도로 필요합니다. 실제 로그, 신호 설정, 학습 모델은 공개하지 않습니다.
+
+### 약 4초 분량의 실제 로그 발췌
+
+`examples/camera_voltage_excerpt.txt`에는 한 구간에서 기록한 전압 응답 3개만 남겼습니다. 원래 데이터 바이트와 응답 간 시간 간격을 유지하고 CAN ID와 진단 식별자를 예시 값으로 바꿨습니다. 시간은 첫 응답을 0ms로 맞췄으며 다른 항목과 원본 헤더는 제외했습니다.
+
+공개 코드로 읽기
+
+```bash
+python -c "from camera_voltage_regression import read_signal; print(read_signal('examples/camera_voltage_excerpt.txt', 0x123, bytes.fromhex('AB CD')))"
+```
+
+이 발췌본은 형식과 추출 결과 확인용입니다. 학습에는 최소 8개 응답과 서로 다른 학습 값이 필요하므로 발췌본만으로는 학습할 수 없습니다.
