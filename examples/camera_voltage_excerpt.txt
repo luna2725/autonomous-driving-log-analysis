@@ -1,0 +1,6 @@
+; Anonymized excerpt of recorded PCAN responses.
+; Only one signal is retained. CAN ID and DID are substituted.
+; Times are relative to the first retained response.
+     1)      0.000 1  Rx        123 -  8    04 62 AB CD 8D AA AA AA
+     2)   2030.654 1  Rx        123 -  8    04 62 AB CD 8B AA AA AA
+     3)   4150.892 1  Rx        123 -  8    04 62 AB CD 8C AA AA AA
