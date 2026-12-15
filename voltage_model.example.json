@@ -1,0 +1,9 @@
+{
+  "model": "linear_regression",
+  "coefficient": 0.09999999999999999,
+  "intercept": 0.0,
+  "train_count": 15,
+  "test_count": 5,
+  "test_mae_vs_scaled_byte": 2.6645352591003756e-16,
+  "label_source": "synthetic byte × 0.1"
+}
