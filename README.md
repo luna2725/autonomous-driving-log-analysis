@@ -27,3 +27,32 @@
 `python can_log_decoder.py`를 실행한 뒤 기능 이름과 CAN 로그 배열을 입력합니다. 로컬 매핑 파일이 없으면 공개 예시 매핑을 사용합니다.
 
 원본 PCAN 로그와 실제 매핑은 공개하지 않았습니다. 로그 파일과 차량 데이터 엑셀도 실수로 추가되지 않도록 Git에서 제외했습니다.
+
+## 전방카메라 전압 회귀 예시
+
+`camera_voltage_regression.py`는 PCAN 텍스트 로그의 단일 프레임 진단 응답에서 한 바이트를 추출하고, 설정한 배율로 만든 값에 선형회귀를 학습하는 예시입니다. CAN ID와 진단 식별자는 로컬 설정으로 관리합니다. 다중 프레임 재조립은 지원하지 않습니다.
+
+### 가상 데이터로 실행
+
+```bash
+python -m pip install scikit-learn
+python camera_voltage_regression.py demo --model voltage_model.example.json
+python camera_voltage_regression.py predict 32 --model voltage_model.example.json
+```
+
+저장된 예시 모델은 가상 데이터로 학습했습니다.
+
+### 로컬 로그로 학습
+
+`signal.local.json`에 실제로 확인한 응답 ID, 2바이트 식별자, 배율을 입력합니다. 아래 값은 형식 설명용 가상 값입니다.
+
+```json
+{"response_id": "123", "did": "AB CD", "scale": 0.1}
+```
+
+```bash
+python camera_voltage_regression.py train trace.trc --config signal.local.json --model voltage_model.local.json
+python camera_voltage_regression.py predict 32 --model voltage_model.local.json
+```
+
+시간순 앞 75%를 학습하고 뒤 25%를 평가합니다. 정답은 설정한 바이트와 배율로 계산하므로 평가 오차는 해당 계산을 재현하는 정도를 보여줍니다. 독립적인 전압 측정값을 이용한 정확도 검증은 별도로 필요합니다. 실제 로그, 신호 설정, 학습 모델은 공개하지 않습니다.
