@@ -228,3 +228,9 @@ function_mapping.local.json
 *.zip
 *.xlsx
 *.xls
+
+# Local diagnostic configuration and trained models
+*.local.json
+*.TRC
+*.LOG
+*.hwpx
