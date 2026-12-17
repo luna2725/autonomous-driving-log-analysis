@@ -4,6 +4,7 @@ Install: python -m pip install scikit-learn
 Demo: python camera_voltage_regression.py demo --model voltage_model.example.json
 Train: python camera_voltage_regression.py train trace.trc --config signal.local.json --model voltage_model.local.json
 Predict: python camera_voltage_regression.py predict 32 --model voltage_model.example.json
+Predict file: python camera_voltage_regression.py predict-file values.txt --model voltage_model.example.json
 
 The configuration identifies the response CAN ID, two-byte diagnostic DID,
 and scale. Example (synthetic): {"response_id":"123", "did":"AB CD", "scale":0.1}
@@ -119,11 +120,47 @@ def train(rows, scale, model_path, source):
     print(json.dumps(saved, ensure_ascii=False, indent=2))
 
 
+# 저장된 선형회귀 모델 파일(JSON)을 읽고 형식을 확인합니다.
+def load_model(path):
+    model = json.loads(Path(path).read_text(encoding='utf-8'))
+    # 다른 종류의 모델 파일이 잘못 입력된 경우를 확인합니다.
+    if model.get('model') != 'linear_regression':
+        raise ValueError('선형회귀 모델 파일이 아닙니다.')
+    return model
+
+
+# 16진수 한 바이트 문자열을 0~255 정수로 바꿉니다. 범위를 벗어나면 거부합니다.
+def parse_hex_byte(text):
+    raw = int(text, 16)
+    if not 0 <= raw <= 255:
+        raise ValueError('16진수 한 바이트(00~FF)를 입력하세요: ' + text)
+    return raw
+
+
+# 학습한 y = ax + b 식에 x를 대입해 전압을 계산합니다.
+def to_voltage(model, raw):
+    return model['coefficient'] * raw + model['intercept']
+
+
+# 명령줄 또는 텍스트 파일에서 16진수 바이트 여러 개를 읽습니다.
+# 공백, 쉼표, 줄바꿈으로 구분하고, # 로 시작하는 줄은 설명(주석)으로 건너뜁니다.
+def parse_values(lines):
+    values = []
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        values.extend(parse_hex_byte(token) for token in re.split(r'[\s,]+', line) if token)
+    if not values:
+        raise ValueError('값이 하나도 없습니다.')
+    return values
+
+
 # 사용자가 선택한 명령에 따라 학습 또는 예측을 실행합니다.
 def main():
     # 설명 문서와 함께 명령줄 인자 파서를 만듭니다.
     parser = argparse.ArgumentParser(description=__doc__)
-    # demo, train, predict 중 하나의 하위 명령이 반드시 필요합니다.
+    # demo, train, predict, predict-file 중 하나의 하위 명령이 반드시 필요합니다.
     commands = parser.add_subparsers(dest='command', required=True)
     # demo: 외부 로그 없이 가상 데이터로 모델을 학습합니다.
     demo = commands.add_parser('demo')
@@ -135,8 +172,12 @@ def main():
     training.add_argument('--model', required=True)
     # predict: 학습된 계수와 절편을 읽고 새 16진수 바이트의 전압을 계산합니다.
     prediction = commands.add_parser('predict')
-    prediction.add_argument('raw_hex')
+    prediction.add_argument('raw_hex', nargs='+')
     prediction.add_argument('--model', required=True)
+    # predict-file: 텍스트 파일에 적은 16진수 바이트 여러 개를 한 번에 전압으로 계산합니다.
+    batch = commands.add_parser('predict-file')
+    batch.add_argument('values_file')
+    batch.add_argument('--model', required=True)
     # 명령줄에 입력된 옵션을 args 객체로 변환합니다.
     args = parser.parse_args()
     try:
@@ -149,18 +190,19 @@ def main():
             response_id, did, scale = read_config(args.config)
             train(read_signal(args.trace, response_id, did), scale, args.model, 'configured byte × scale')
         else:
-            # 예: 문자열 '32'를 16진수로 읽으면 10진수 50입니다.
-            raw = int(args.raw_hex, 16)
-            # 한 바이트의 범위를 벗어나는 입력은 거부합니다.
-            if not 0 <= raw <= 255:
-                raise ValueError('16진수 한 바이트를 입력하세요.')
-            # 이전 학습에서 저장한 기울기와 절편을 JSON 파일에서 불러옵니다.
-            model = json.loads(Path(args.model).read_text(encoding='utf-8'))
-            # 다른 종류의 모델 파일이 잘못 입력된 경우를 확인합니다.
-            if model.get('model') != 'linear_regression':
-                raise ValueError('선형회귀 모델 파일이 아닙니다.')
-            # 학습한 y = ax + b 식에 새 x를 대입한 뒤 소수점 둘째 자리까지 출력합니다.
-            print(f"전압 예측값 {model['coefficient'] * raw + model['intercept']:.2f} V")
+            model = load_model(args.model)
+            if args.command == 'predict-file':
+                with Path(args.values_file).open(encoding='utf-8-sig') as file:
+                    values = parse_values(file)
+            else:
+                values = parse_values(args.raw_hex)
+                if len(values) == 1:
+                    print(f'전압 예측값 {to_voltage(model, values[0]):.2f} V')
+                    return
+            print('값(16진) 값(10진)  전압(V)')
+            for raw in values:
+                print(f'       {raw:02X} {raw:>9d} {to_voltage(model, raw):>9.2f}')
+            print(f'총 {len(values)}개 계산했습니다.')
     # 잘못된 파일 경로, 입력 형식, 필수 설정 누락 등을 안내하고 종료합니다.
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f'입력 오류 {error}\n')

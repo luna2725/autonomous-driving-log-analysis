@@ -42,6 +42,17 @@ python camera_voltage_regression.py predict 32 --model voltage_model.example.jso
 
 저장된 예시 모델은 가상 데이터로 학습했습니다.
 
+### 여러 값의 전압 예측
+
+16진수 바이트(00~FF)를 공백으로 구분해 입력하거나 `values.txt`에 저장해 계산합니다. 파일에서는 쉼표와 줄바꿈도 사용할 수 있고, 빈 줄과 `#`으로 시작하는 줄은 건너뜁니다.
+
+```bash
+python camera_voltage_regression.py predict 28 32 3C --model voltage_model.example.json
+python camera_voltage_regression.py predict-file values.txt --model voltage_model.example.json
+```
+
+예시 모델에서 `28 32 3C`는 입력 순서대로 4.00 V, 5.00 V, 6.00 V입니다.
+
 ### 로컬 로그로 학습
 
 `signal.local.json`에 실제로 확인한 응답 ID, 2바이트 식별자, 배율을 입력합니다. 아래 값은 형식 설명용 가상 값입니다.
