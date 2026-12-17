@@ -1,0 +1,5 @@
+# 진단 응답 프레임을 한 줄에 하나씩 적습니다. (가상 예시)
+04 62 AB CD 8D AA AA AA
+04 62 AB CD 8B AA AA AA
+04 62 AB CD 8C AA AA AA
+04 62 AB CD 32 AA AA AA

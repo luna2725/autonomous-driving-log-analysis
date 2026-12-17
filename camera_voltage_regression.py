@@ -5,6 +5,8 @@ Demo: python camera_voltage_regression.py demo --model voltage_model.example.jso
 Train: python camera_voltage_regression.py train trace.trc --config signal.local.json --model voltage_model.local.json
 Predict: python camera_voltage_regression.py predict 32 --model voltage_model.example.json
 Predict file: python camera_voltage_regression.py predict-file values.txt --model voltage_model.example.json
+Predict frame: python camera_voltage_regression.py predict-frame 04 62 AB CD 8D AA AA AA --model voltage_model.example.json
+Predict frames: python camera_voltage_regression.py predict-frame frames.txt --model voltage_model.example.json
 
 The configuration identifies the response CAN ID, two-byte diagnostic DID,
 and scale. Example (synthetic): {"response_id":"123", "did":"AB CD", "scale":0.1}
@@ -131,7 +133,10 @@ def load_model(path):
 
 # 16진수 한 바이트 문자열을 0~255 정수로 바꿉니다. 범위를 벗어나면 거부합니다.
 def parse_hex_byte(text):
-    raw = int(text, 16)
+    try:
+        raw = int(text.upper().removesuffix('H'), 16)
+    except ValueError:
+        raise ValueError(f'16진수 바이트를 입력하세요 (예: 09, 9h, 8C): {text}') from None
     if not 0 <= raw <= 255:
         raise ValueError('16진수 한 바이트(00~FF)를 입력하세요: ' + text)
     return raw
@@ -156,6 +161,19 @@ def parse_values(lines):
     return values
 
 
+# 8바이트 진단 응답 한 줄(예: 04 62 AB CD 8D AA AA AA)에서 신호 바이트를 꺼냅니다.
+# 학습 때 읽는 형식과 같습니다. data[0]=04(길이), data[1]=62(긍정 응답), data[2:4]=DID, data[4]=신호 바이트.
+def parse_frame(text, did=None):
+    data = [parse_hex_byte(token) for token in re.split(r'[\s,]+', text.strip()) if token]
+    if not 5 <= len(data) <= 8:
+        raise ValueError('프레임은 5~8바이트여야 합니다.')
+    if data[0] != 0x04 or data[1] != 0x62:
+        raise ValueError('04 62 로 시작하는 진단 응답 형식이 아닙니다.')
+    if did is not None and bytes(data[2:4]) != did:
+        raise ValueError('DID가 설정한 값과 다릅니다.')
+    return data, data[4]
+
+
 # 사용자가 선택한 명령에 따라 학습 또는 예측을 실행합니다.
 def main():
     # 설명 문서와 함께 명령줄 인자 파서를 만듭니다.
@@ -178,6 +196,11 @@ def main():
     batch = commands.add_parser('predict-file')
     batch.add_argument('values_file')
     batch.add_argument('--model', required=True)
+    # predict-frame: 프레임 전체(예: 04 62 AB CD 8D AA AA AA)를 넣으면 신호 바이트를 찾아 전압을 계산합니다.
+    frame = commands.add_parser('predict-frame')
+    frame.add_argument('frame_input', nargs='+')
+    frame.add_argument('--did')
+    frame.add_argument('--model', required=True)
     # 명령줄에 입력된 옵션을 args 객체로 변환합니다.
     args = parser.parse_args()
     try:
@@ -189,6 +212,29 @@ def main():
         elif args.command == 'train':
             response_id, did, scale = read_config(args.config)
             train(read_signal(args.trace, response_id, did), scale, args.model, 'configured byte × scale')
+        elif args.command == 'predict-frame':
+            model = load_model(args.model)
+            did = bytes.fromhex(args.did) if args.did is not None else None
+            if did is not None and len(did) != 2:
+                raise ValueError('DID는 2바이트여야 합니다.')
+            source = ' '.join(args.frame_input)
+            if len(args.frame_input) == 1 and '\n' not in source and Path(source).is_file():
+                source = Path(source).read_text(encoding='utf-8-sig')
+            done = 0
+            for number, text in enumerate(source.splitlines(), 1):
+                text = text.strip()
+                if not text or text.startswith('#'):
+                    continue
+                try:
+                    data, raw = parse_frame(text, did)
+                except ValueError as problem:
+                    print(f'{number}번째 입력을 건너뜁니다: {problem}')
+                    continue
+                shown = ' '.join(f'{b:02X}' for b in data)
+                print(f'{shown} -> 신호 바이트 {raw:02X}({raw}) -> 전압 {to_voltage(model, raw):.2f} V')
+                done += 1
+            if done == 0:
+                raise ValueError('계산할 수 있는 프레임이 없습니다.')
         else:
             model = load_model(args.model)
             if args.command == 'predict-file':

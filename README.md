@@ -53,6 +53,15 @@ python camera_voltage_regression.py predict-file values.txt --model voltage_mode
 
 예시 모델에서 `28 32 3C`는 입력 순서대로 4.00 V, 5.00 V, 6.00 V입니다.
 
+### 진단 응답 프레임으로 전압 예측
+
+`04 62`로 시작하는 5~8바이트 응답에서 다섯 번째 바이트를 읽습니다. 파일에는 한 줄에 한 프레임씩 적습니다. `--did "AB CD"`를 지정하면 식별자가 다른 줄은 건너뜁니다.
+
+```bash
+python camera_voltage_regression.py predict-frame examples/frames.txt --did "AB CD" --model voltage_model.example.json
+python camera_voltage_regression.py predict-frame 04 62 AB CD 8D AA AA AA --model voltage_model.example.json
+```
+
 ### 로컬 로그로 학습
 
 `signal.local.json`에 실제로 확인한 응답 ID, 2바이트 식별자, 배율을 입력합니다. 아래 값은 형식 설명용 가상 값입니다.
